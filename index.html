@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>毓萱的魔法衣櫥</title>
+<title>魔法衣櫥</title>
 <style>
 :root { --bg:#FFF7F0; --bg2:#FFE6D6; --ink:#4D2A52; --ink2:#8E6B93; --pink:#F2689F; --pink-d:#CF4482; --lav:#9B76E8; --lav-d:#7352C6; --lav-l:#F1EAFF; --gold:#F6BE3B; --gold-d:#C98E0A; --mint:#2FC9A0; --mint-d:#1E9C7B; --red:#F2557A; --line:#F4CADC; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -106,17 +106,33 @@ h1 { margin: 0; text-align: center; font-size: 2rem; color: var(--pink-d); lette
 .sp { position: absolute; left: 50%; top: 45%; width: 18px; height: 18px; clip-path: polygon(50% 0,62% 38%,100% 38%,69% 60%,80% 100%,50% 74%,20% 100%,31% 60%,0 38%,38% 38%); animation: spark .9s ease-out forwards; pointer-events: none; }
 @keyframes spark { from { transform: scale(.3); opacity: 1; } to { transform: translate(var(--dx),var(--dy)) scale(1.1) rotate(200deg); opacity: 0; } }
 #toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom,0px) + 100px); transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 999px; font-weight: 900; z-index: 20; width: max-content; max-width: 90vw; text-align: center; }
+.who { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+#cstat { color: var(--ink2); font-size: .85rem; }
+.players { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.player { display: flex; flex-direction: column; align-items: center; gap: 4px; background: #fff; border: 4px solid var(--line); border-radius: 24px; padding: 14px 8px; box-shadow: 0 5px 0 var(--line); font-size: 1.3rem; }
+.player small { font-size: .85rem; color: var(--ink2); font-weight: 700; }
+.player .pav { font-size: 3rem; line-height: 1.2; }
+.player.add { border-style: dashed; }
+.form { align-items: stretch; }
+.fld { display: flex; flex-direction: column; gap: 6px; font-weight: 900; text-align: left; }
+.fld input { border: 3px solid var(--line); border-radius: 16px; padding: 12px; font: 900 1.4rem inherit; font-family: inherit; font-size: 1.4rem; color: var(--ink); background: #fff; min-width: 0; user-select: text; -webkit-user-select: text; }
+.avpick { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.avpick button { background: #fff; border: 3px solid var(--line); border-radius: 14px; font-size: 1.7rem; padding: 4px 0; }
+.avpick button.on { border-color: var(--pink); background: #FFE3EF; }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .001s !important; animation-iteration-count: 1 !important; } }
 </style>
 </head>
 <body>
 <main id="app">
-  <section class="view on" id="v-home">
+  <section class="view" id="v-login"></section>
+
+  <section class="view" id="v-home">
     <div class="bar">
       <div class="coins"><span class="coinIcon"></span><b class="coinNum">0</b></div>
       <div><button class="small-btn" id="voiceBtn" type="button"></button> <button class="small-btn" id="soundBtn" type="button"></button></div>
     </div>
-    <h1>毓萱的魔法衣櫥</h1>
+    <h1>魔法衣櫥</h1>
+    <div class="who"><button class="small-btn" id="whoBtn" type="button"></button><button class="small-btn" id="cstat" type="button"></button></div>
     <div class="stage" id="homeAv"></div>
     <p class="note">答題開寶箱，把衣服收集回來！</p>
     <button class="btn gold" id="giftBtn" type="button" hidden></button>
@@ -170,7 +186,7 @@ h1 { margin: 0; text-align: center; font-size: 2rem; color: var(--pink-d); lette
 <div id="toast" hidden></div>
 <script>
 'use strict';
-/* 取自毓萱的《可愛小仙女》：小公主、衣服、寵物、音效（原樣沿用） */
+/* 取自《可愛小仙女》：小公主、衣服、寵物、音效（原樣沿用） */
 /* ---------- 圖形小工具（id 前綴 @@ 會在每次繪製時換成唯一值） ---------- */
 const starPts = (cx, cy, r, r2) => { const p = []; for (let i = 0; i < 10; i++) { const a = Math.PI / 5 * i - Math.PI / 2, R = i % 2 ? r2 : r; p.push((cx + R * Math.cos(a)).toFixed(1) + ',' + (cy + R * Math.sin(a)).toFixed(1)); } return p.join(' '); };
 const star = (cx, cy, r, c) => `<polygon points="${starPts(cx, cy, r, r * 0.45)}" fill="${c}"/>`;
@@ -764,16 +780,14 @@ function mixRound(n) {
 }
 
 /* ===== 遊戲流程：首頁 → 答題一回 → 開寶箱 → 衣櫃 ===== */
-const VERSION = '1.0';
-const KEY = 'yuxuan-closet-v1';
+const VERSION = '1.1';
 const ROUND_N = 8;
 const START = { hair: 'hair_long_brown', hat: 'hat_none', top: 'top_white', bottom: 'bot_tulle', shoes: 'sh_white', acc: 'acc_none', pet: 'pet_none', dress: 'dress_none' };
 const NONE = { hat: 'hat_none', acc: 'acc_none', pet: 'pet_none', dress: 'dress_none' };
 const defaults = () => ({ coins: 0, owned: [], equipped: Object.assign({}, START), face: {}, sound: true, voice: true, wrong: [], gifts: [], rounds: 0, stars: {} });
 
-function load() {
-  let o = null;
-  try { o = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+/* 進度補齊欄位、清掉不存在的衣服 */
+function fixS(o) {
   const s = Object.assign(defaults(), o || {});
   s.equipped = Object.assign({}, START, s.equipped);
   Object.keys(START).forEach(k => { if (!ITEMS[s.equipped[k]]) s.equipped[k] = START[k]; });
@@ -781,9 +795,20 @@ function load() {
   Object.keys(ITEMS).forEach(id => { if (ITEMS[id].price === 0 && !s.owned.includes(id)) s.owned.push(id); });
   return s;
 }
-let S = load();
+/* 每位玩家各一份存檔；PL 是目前登入的人 */
+const mem = {};
 let storeOK = true;
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); storeOK = true; } catch (e) { storeOK = false; } }
+const lsGet = (k, d) => { try { const v = localStorage.getItem(k); if (v != null) return JSON.parse(v); } catch (e) {} return k in mem ? JSON.parse(mem[k]) : d; };
+const lsSet = (k, v) => { const j = JSON.stringify(v); mem[k] = j; try { localStorage.setItem(k, j); storeOK = true; } catch (e) { storeOK = false; } };
+const lsDel = k => { delete mem[k]; try { localStorage.removeItem(k); } catch (e) {} };
+let PL = null, KEY = 'closet.s.none';
+let S = fixS();
+function save() {
+  if (!PL) return;
+  S.ts = Date.now(); if (PL.cloud) S.dirty = 1;
+  lsSet(KEY, S);
+  if (PL.cloud) cloudQueue();
+}
 
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
@@ -836,6 +861,8 @@ function renderHome() {
   $('#voiceBtn').textContent = S.voice ? '🗣️ 自動唸題' : '🤫 不唸題';
   $('#voiceBtn').hidden = !canSpeak;
   $('#storeWarn').hidden = storeOK;
+  $('#whoBtn').textContent = `${PL.avatar} ${PL.name}・換人`;
+  setC(PL.cloud ? cstate : 'off');
   show('v-home');
 }
 
@@ -1064,8 +1091,232 @@ on('#grid', e => {
   else onItem(b.dataset.id);
 });
 on('#buybar', e => { if (e.target.closest('#buyBtn')) buy(); });
-save();
-renderHome();
+
+
+/* ===== 玩家登入與雲端存檔（做法同哥哥那款，但試算表是分開的） =====
+   雲端用「版本號 rev」比對，不用時間：新裝置的空白進度永遠不會蓋掉雲端的真進度。
+   兩台裝置同時改到時會合併（衣服取聯集），而且雲端會先備份。 */
+const CLOUD_URL = 'https://script.google.com/macros/s/AKfycbyMv1WvrAFfERcohnq3qik4KTIVqIyi2V3UUVWeC6J8bMxWZpHJAoO1S4WagmtEIk5F_g/exec';
+const cloudOn = () => /^https:/.test(CLOUD_URL);
+const PK = 'closet.profiles', AK = 'closet.active', OLD_KEY = 'yuxuan-closet-v1';
+const SK = id => 'closet.s.' + id;
+const AVATARS = ['👸', '🧚', '🦄', '🐰', '🐱', '🐶', '🐼', '🦋', '🌸', '🍓', '⭐', '🌈'];
+const plist = () => lsGet(PK, []);
+const putPlayer = p => { const l = plist(), i = l.findIndex(x => x.id === p.id); if (i < 0) l.push(p); else l[i] = p; lsSet(PK, l); };
+const newId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ---------- 雲端 ---------- */
+const CST = { off: '💾 只存在這台（點我開雲端）', ok: '☁ 已存到雲端', busy: '⏳ 存檔中…', wait: '⏳ 等一下存雲端', err: '⚠ 連不上雲端，先存在這台' };
+let cstate = 'off', ctimer = 0, cbusy = false;
+function setC(s) { cstate = s; const e = $('#cstat'); e.textContent = CST[s]; e.hidden = !cloudOn(); }
+async function cloudCall(body) {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 15000);
+  try {
+    const r = await fetch(CLOUD_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: ac.signal });
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+/* 把 S 的內容整個換成 o（S 這個物件本身不換，其他地方才抓得到） */
+function adopt(o) {
+  const next = fixS(JSON.parse(JSON.stringify(o || {})));
+  Object.keys(S).forEach(k => delete S[k]);
+  Object.assign(S, next);
+}
+/* 合併兩份進度：以較新的那份為底，衣服取聯集、星星取大，錯題兩邊都留 */
+function mergeS(a, b) {
+  b = b || {};
+  const base = (a.ts || 0) >= (b.ts || 0) ? a : b, oth = base === a ? b : a, r = JSON.parse(JSON.stringify(base));
+  r.owned = [...new Set([...(r.owned || []), ...(oth.owned || [])])];
+  r.stars = Object.assign({}, oth.stars, r.stars);
+  Object.keys(oth.stars || {}).forEach(k => { r.stars[k] = Math.max(r.stars[k] || 0, oth.stars[k] || 0); });
+  const seen = new Set((r.wrong || []).map(w => w.key));
+  r.wrong = (r.wrong || []).concat((oth.wrong || []).filter(w => !seen.has(w.key))).slice(-40);
+  r.rounds = Math.max(r.rounds || 0, oth.rounds || 0);
+  return r;
+}
+function cloudQueue() {
+  if (!PL || !PL.cloud) return;
+  clearTimeout(ctimer); setC('wait'); ctimer = setTimeout(() => cloudPush(), 2500);
+}
+async function cloudPush(bk) {
+  if (!PL || !PL.cloud) return;
+  if (cbusy) { cloudQueue(); return; }
+  cbusy = true; clearTimeout(ctimer); setC('busy');
+  try {
+    const ts = S.ts;
+    const r = await cloudCall({ a: 'save', name: PL.name, pin: PL.pin, baseRev: S.crev || 0, bk: bk ? 1 : 0, s: S });
+    if (r.ok) {
+      S.crev = r.rev; if (S.ts === ts) S.dirty = 0; lsSet(KEY, S);
+      cbusy = false;
+      if (S.dirty) cloudQueue(); else setC('ok');
+      return;
+    }
+    if (r.err === 'conflict') {
+      adopt(mergeS(S, r.s)); S.crev = r.rev; S.dirty = 1; S.ts = Date.now(); lsSet(KEY, S);
+      cbusy = false; return cloudPush(true);
+    }
+    setC('err');
+  } catch (e) { setC('err'); }
+  cbusy = false;
+}
+async function cloudPull() {
+  if (!PL || !PL.cloud) return false;
+  const who = PL;
+  setC('busy');
+  try {
+    const r = await cloudCall({ a: 'load', name: who.name, pin: who.pin });
+    if (!r.ok || PL !== who) { setC('err'); return false; }
+    let changed = false;
+    if (r.rev > (S.crev || 0)) {
+      const dirty = S.dirty;
+      adopt(dirty ? mergeS(S, r.s) : (r.s || S));
+      S.dirty = dirty ? 1 : 0; S.crev = r.rev; changed = true;
+      lsSet(KEY, S);
+    }
+    if (S.dirty) await cloudPush(changed); else setC('ok');
+    return changed;
+  } catch (e) { setC('err'); return false; }
+}
+const onView = id => $('#' + id).classList.contains('on');
+document.addEventListener('visibilitychange', async () => {
+  if (!PL || !PL.cloud) return;
+  if (document.visibilityState === 'hidden') { if (S.dirty) cloudPush(); }
+  else if (onView('v-home') && !cbusy) { if (await cloudPull() && onView('v-home')) renderHome(); }
+});
+
+/* ---------- 畫面 ---------- */
+function page(html) { $('#v-login').innerHTML = html; show('v-login'); }
+const field = (label, id, attrs) => `<label class="fld">${label}<input id="${id}" ${attrs}></label>`;
+const nameField = field('名字', 'fName', 'maxlength="8" autocomplete="off"');
+const pinField = field('密碼（4 個數字）', 'fPin', 'type="password" inputmode="numeric" maxlength="4" autocomplete="off"');
+const val = id => $('#' + id).value.trim();
+const msg = t => { $('#fMsg').textContent = t; };
+
+function loginScreen() {
+  hush(); PL = null;
+  const cards = plist().map(p => {
+    const s = lsGet(SK(p.id), null);
+    return `<button type="button" class="player" data-id="${p.id}"><span class="pav">${p.avatar}</span><b>${esc(p.name)}</b><small>${s && s.coins !== undefined ? `金幣 ${s.coins}` : '　'}</small></button>`;
+  }).join('');
+  page(`<h1>魔法衣櫥</h1><p class="note">是誰要玩呢？每個人有自己的衣櫃和金幣。</p>
+    <div class="players">${cards}<button type="button" class="player add" id="addP"><span class="pav">＋</span><b>新的玩家</b><small>　</small></button></div>
+    ${cloudOn() ? '<button type="button" class="btn ghost" id="cloudIn">🔑 換了手機？用名字和密碼登入</button>' : ''}`);
+  $$('.player[data-id]').forEach(b => { b.onclick = () => pinScreen(plist().find(p => p.id === b.dataset.id)); });
+  $('#addP').onclick = newScreen;
+  if (cloudOn()) $('#cloudIn').onclick = cloudLoginScreen;
+}
+function formScreen(title, body, okText, onSubmit) {
+  page(`<div><button type="button" class="small-btn" id="fBack">← 返回</button></div>
+    <form class="rcard form" id="form"><div class="rtitle">${title}</div>${body}<button type="submit" class="btn mint" id="fOk">${okText}</button><div class="note" id="fMsg" aria-live="polite"></div></form>`);
+  $('#fBack').onclick = loginScreen;
+  $('#form').onsubmit = async e => {
+    e.preventDefault();
+    const b = $('#fOk'); if (b.disabled) return;
+    b.disabled = true;
+    await onSubmit();
+    b.disabled = false;
+  };
+}
+function pinScreen(p) {
+  formScreen(`${p.avatar} ${esc(p.name)}`, pinField, '進去玩', () => {
+    if (val('fPin') !== p.pin) { msg('密碼不對喔，再試一次。'); return; }
+    return enter(p);
+  });
+  $('#fPin').focus();
+}
+function newScreen() {
+  let av = AVATARS[0];
+  formScreen('新的玩家', nameField + `<div class="fld">選一個圖案<div class="avpick">${AVATARS.map(a => `<button type="button" class="${a === av ? 'on' : ''}">${a}</button>`).join('')}</div></div>` + pinField + '<div class="note">密碼要記住喔！可以請爸爸媽媽幫忙記。</div>', '開始玩', async () => {
+    const name = val('fName'), pin = val('fPin');
+    if (!name) { msg('請寫名字。'); return; }
+    if (!/^\d{4}$/.test(pin)) { msg('密碼要剛好 4 個數字。'); return; }
+    if (plist().some(p => p.name === name)) { msg('這台已經有同名的玩家了。'); return; }
+    const p = { id: newId(), name, avatar: av, pin, cloud: false };
+    if (cloudOn()) {
+      msg('建立中…');
+      try {
+        const r = await cloudCall({ a: 'create', name, pin, avatar: av });
+        if (!r.ok) { msg(r.err === 'exists' ? '這個名字有人用了。如果就是你，請按「返回」再按「用名字和密碼登入」。' : '建立失敗，請再按一次。'); return; }
+        p.cloud = true;
+      } catch (e) {
+        msg('現在連不上雲端。');
+        if (!$('#localOnly')) {
+          $('#form').insertAdjacentHTML('beforeend', '<button type="button" class="btn ghost" id="localOnly">先存在這台就好</button>');
+          $('#localOnly').onclick = () => createLocal(p);
+        }
+        return;
+      }
+    }
+    return createLocal(p);
+  });
+  $$('.avpick button').forEach(b => { b.onclick = () => { av = b.textContent; $$('.avpick button').forEach(x => x.classList.toggle('on', x === b)); }; });
+}
+function createLocal(p) {
+  /* 1.0 版沒有登入：這台原本的進度交給第一位建立的玩家 */
+  const old = !plist().length && lsGet(OLD_KEY, null);
+  if (old) { lsSet(SK(p.id), Object.assign(old, { crev: 0, dirty: 1, ts: Date.now() })); lsDel(OLD_KEY); }
+  putPlayer(p);
+  return enter(p);
+}
+function cloudLoginScreen() {
+  formScreen('用名字和密碼登入', nameField + pinField, '登入', async () => {
+    const name = val('fName'), pin = val('fPin');
+    if (!name || !/^\d{4}$/.test(pin)) { msg('請寫名字和 4 個數字的密碼。'); return; }
+    msg('登入中…');
+    try {
+      const r = await cloudCall({ a: 'load', name, pin });
+      if (!r.ok) { msg(r.err === 'nouser' ? '找不到這個名字。' : r.err === 'badpin' ? '密碼不對喔。' : '登入失敗，請再試一次。'); return; }
+      let p = plist().find(x => x.name === name);
+      if (p) {
+        /* 這台原本就有只存本機的進度：等一下合併，不能被蓋掉 */
+        const s = lsGet(SK(p.id), null);
+        if (s && !p.cloud) lsSet(SK(p.id), Object.assign(s, { crev: 0, dirty: 1 }));
+        Object.assign(p, { pin, cloud: true });
+      } else p = { id: newId(), name, avatar: r.avatar || AVATARS[0], pin, cloud: true };
+      putPlayer(p);
+      return enter(p);
+    } catch (e) { msg('連不上雲端，請檢查網路。'); }
+  });
+}
+/* 之前離線建立、只存本機的玩家，點首頁的狀態列就能補開雲端 */
+async function enableCloud() {
+  const p = PL;
+  if (!p || p.cloud || !cloudOn()) return;
+  setC('busy');
+  try {
+    const r = await cloudCall({ a: 'create', name: p.name, pin: p.pin, avatar: p.avatar });
+    if (!r.ok) { setC('off'); toast(r.err === 'exists' ? '雲端已經有同名的人了，請換人後用名字和密碼登入' : '開啟失敗，等一下再試'); return; }
+    p.cloud = true; putPlayer(p); S.crev = 0; save();
+  } catch (e) { setC('off'); toast('連不上雲端'); }
+}
+async function enter(p) {
+  PL = p; KEY = SK(p.id);
+  try { sessionStorage.setItem(AK, p.id); } catch (e) {}
+  adopt(lsGet(KEY, {}));
+  lsSet(KEY, S);
+  setC('off');
+  if (p.cloud) {
+    page('<div class="rcard"><div class="rtitle">☁ 打開你的衣櫃中…</div><p class="note">第一次會久一點點。</p></div>');
+    await cloudPull();
+    if (PL !== p) return;
+  }
+  renderHome();
+}
+async function logout() {
+  if (PL && PL.cloud && S.dirty) { try { await Promise.race([cloudPush(), new Promise(r => setTimeout(r, 5000))]); } catch (e) {} }
+  try { sessionStorage.removeItem(AK); } catch (e) {}
+  loginScreen();
+}
+
+$('#whoBtn').onclick = logout;
+$('#cstat').onclick = enableCloud;
+/* 同一個分頁重新整理時記得是誰，否則先選人 */
+(function boot() {
+  let id = null; try { id = sessionStorage.getItem(AK); } catch (e) {}
+  const p = id && plist().find(x => x.id === id);
+  if (p) enter(p); else loginScreen();
+})();
 
 </script>
 </body>
