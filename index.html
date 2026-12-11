@@ -119,6 +119,26 @@ h1 { margin: 0; text-align: center; font-size: 2rem; color: var(--pink-d); lette
 .avpick { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
 .avpick button { background: #fff; border: 3px solid var(--line); border-radius: 14px; font-size: 1.7rem; padding: 4px 0; }
 .avpick button.on { border-color: var(--pink); background: #FFE3EF; }
+#stPick, #stEdit { display: flex; flex-direction: column; gap: 10px; }
+.grid.two-col { grid-template-columns: 1fr 1fr; }
+.work .wbtns { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.work .small-btn { padding: 6px 9px; font-size: .85rem; }
+.studio-top { display: grid; grid-template-columns: 1fr 92px; gap: 8px; height: clamp(240px, 44vh, 420px); }
+.studio-top .stage { min-height: 0; }
+.padbox { background: #fff; padding: 6px; }
+#drawPad { touch-action: none; cursor: crosshair; }
+#stColors { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+#stColors button { height: 38px; border-radius: 999px; border: 3px solid #fff; box-shadow: 0 0 0 2px var(--line); }
+#stColors button.on { box-shadow: 0 0 0 4px var(--ink); }
+#stTools { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+#stTools button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 54px; background: #fff; border: 3px solid var(--line); border-radius: 14px; font-size: 1.3rem; padding: 3px 0; }
+#stTools button span { font-size: .72rem; font-weight: 900; }
+#stTools button i { display: block; border-radius: 50%; background: var(--ink); }
+#stPhotoTools { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+#stPhotoTools button { display: flex; flex-direction: column; align-items: center; background: #fff; border: 3px solid var(--line); border-radius: 12px; font-size: 1.05rem; padding: 4px 0; }
+#stPhotoTools span { font-size: .68rem; font-weight: 900; }
+#stPhotoBtn { font-size: 1.1rem; padding: 11px; }
+#stTools button.on { border-color: var(--pink); background: #FFE3EF; }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .001s !important; animation-iteration-count: 1 !important; } }
 </style>
 </head>
@@ -140,6 +160,7 @@ h1 { margin: 0; text-align: center; font-size: 2rem; color: var(--pink-d); lette
     <button class="btn" id="mixBtn" type="button">🌈 綜合大挑戰</button>
     <button class="btn mint" id="wrongBtn" type="button" hidden></button>
     <button class="btn lav" id="shopBtn" type="button">👗 打開衣櫃</button>
+    <button class="btn gold" id="studioBtn" type="button">🎨 我是設計師</button>
     <p class="note" id="storeWarn" hidden>⚠ 這個畫面無法存檔，關掉後金幣和衣服會不見。</p>
     <div class="foot"><span id="progress"></span><span>・</span><span id="ver"></span></div>
   </section>
@@ -170,6 +191,27 @@ h1 { margin: 0; text-align: center; font-size: 2rem; color: var(--pink-d); lette
     <button class="btn" id="againBtn" type="button">再玩一回</button>
     <button class="btn lav" id="rShopBtn" type="button">👗 打開衣櫃</button>
     <button class="btn ghost" id="rHomeBtn" type="button">回首頁</button>
+  </section>
+
+  <section class="view" id="v-studio">
+    <div class="bar"><button class="small-btn" id="stBack" type="button">← 回家</button><b>🎨 設計師工作室</b></div>
+    <div id="stPick">
+      <p class="note">想設計什麼衣服？</p>
+      <div class="grid two-col" id="stNew"></div>
+      <p class="note" id="stMineTitle">我的作品</p>
+      <div class="grid two-col" id="stMine"></div>
+    </div>
+    <div id="stEdit" hidden>
+      <div class="studio-top"><div class="stage padbox"><svg id="drawPad" aria-label="畫畫區"></svg></div><div class="stage" id="stDoll"></div></div>
+      <button class="btn lav" id="stPhotoBtn" type="button">📷 放上我在紙上畫的圖</button>
+      <input type="file" id="stFile" accept="image/*" hidden>
+      <div id="stPhotoTools" hidden>
+        <button type="button" data-p="in">➕<span>放大</span></button><button type="button" data-p="out">➖<span>縮小</span></button><button type="button" data-p="l">⬅️<span>往左</span></button><button type="button" data-p="r">➡️<span>往右</span></button><button type="button" data-p="u">⬆️<span>往上</span></button><button type="button" data-p="d">⬇️<span>往下</span></button><button type="button" data-p="off">🗑️<span>拿掉</span></button>
+      </div>
+      <div id="stColors"></div>
+      <div id="stTools"></div>
+      <button class="btn mint" id="stDone" type="button">✨ 畫好了，穿上！</button>
+    </div>
   </section>
 
   <section class="view" id="v-shop">
@@ -779,17 +821,284 @@ function mixRound(n) {
   return shuffle(keys.flatMap(k => makeRound(k, Math.ceil(n / keys.length)))).slice(0, n);
 }
 
+
+/* ===== 設計師工作室：自己畫衣服、穿到娃娃身上 =====
+   作品只存筆畫（不是圖片），所以很小，可以跟著進度一起存雲端。
+   這個檔要排在 game.js 前面：讀進度時就要先把作品登記成衣服。 */
+const BODICE_D = 'M82,124 Q100,118 118,124 L113,171 L87,171Z';
+const PUFF_D = 'M87,166 L113,166 C132,188 154,216 156,240 C132,254 116,244 100,252 C84,244 68,254 44,240 C46,216 68,188 87,166Z';
+const GOWN_D = 'M87,166 L113,166 C118,206 134,252 158,294 Q100,314 42,294 C66,252 82,206 87,166Z';
+const SHAPES = {
+  puff:  { slot: 'dress',  name: '蓬蓬洋裝', parts: [PUFF_D, BODICE_D], vb: '36 112 128 148' },
+  gown:  { slot: 'dress',  name: '長禮服',   parts: [GOWN_D, BODICE_D], vb: '34 112 132 198' },
+  top:   { slot: 'top',    name: '上衣',     parts: [null, BODICE_D],   vb: '68 114 64 62' },
+  skirt: { slot: 'bottom', name: '裙子',     parts: [PUFF_D, null],     vb: '38 158 124 100' }
+};
+const PAINTS = ['#F2557A', '#FF9FC4', '#FF9A3C', '#FFD84F', '#8FD94F', '#2FC9A0', '#6EC6FF', '#4A6FE0', '#9B76E8', '#8A5A3C', '#3A2A40', '#FFFFFF'];
+const BRUSHES = [['細', .03], ['中', .07], ['粗', .14]];
+const STICKERS = [['star', '⭐'], ['heart', '💗'], ['flower', '🌸'], ['spark', '✨']];
+const MAX_DESIGNS = 12, MAX_POINTS = 1800;
+/* 雲端一個人大約只能存 18 萬字，作品超過這個量就不能再加新的 */
+const ROOM = 90000, PHOTO_CHARS = 16000;
+
+const okColor = (c, d) => /^#[0-9A-Fa-f]{6}$/.test(c) ? c : d;
+const num = v => +(+v || 0).toFixed(1);
+function stickerSvg(o, size) {
+  const x = num(o.x), y = num(o.y), c = okColor(o.c, '#FFD84F');
+  if (o.s === 'heart') return heart(x, num(y + size * .35), num(size / 9), c);
+  if (o.s === 'spark') return sp4(x, y, num(size * 1.2), c);
+  if (o.s === 'flower') return [0, 72, 144, 216, 288].map(a => `<circle cx="${num(x + size * .55 * Math.sin(a * Math.PI / 180))}" cy="${num(y - size * .55 * Math.cos(a * Math.PI / 180))}" r="${num(size * .45)}" fill="${c}"/>`).join('') + `<circle cx="${x}" cy="${y}" r="${num(size * .34)}" fill="${c === '#FFD84F' ? '#FF9A3C' : '#FFD84F'}"/>`;
+  return star(x, y, size, c);
+}
+const strokeD = p => 'M' + num(p[0]) + ',' + num(p[1]) + (p.length > 2 ? p.slice(2).map((v, i) => (i % 2 ? ',' : 'L') + num(v)).join('') : 'l.1,0');
+const stickerSize = d => +SHAPES[d.k].vb.split(' ')[2] * .065;
+/* 一筆畫。c 是空的代表橡皮擦：用衣服底色蓋回去 */
+function opSvg(d, o) {
+  if (o.s) return stickerSvg(o, stickerSize(d));
+  return `<path d="${strokeD(o.p)}" stroke="${okColor(o.c, okColor(d.base, '#FFFFFF'))}" stroke-width="${num(o.w)}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
+const inkSvg = d => d.ops.map(o => opSvg(d, o)).join('');
+/* 紙上畫作的照片：鋪滿衣服，z 是放大倍數，x、y 是移動量 */
+function photoSvg(d) {
+  const m = d.img;
+  if (!m || !/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(m.src) || !(m.w > 0 && m.h > 0)) return '';
+  const [x, y, w, h] = SHAPES[d.k].vb.split(' ').map(Number);
+  const s = Math.max(w / m.w, h / m.h) * (+m.z || 1), pw = m.w * s, ph = m.h * s;
+  return `<image href="${m.src}" x="${num(x + w / 2 - pw / 2 + (+m.x || 0) * w)}" y="${num(y + h / 2 - ph / 2 + (+m.y || 0) * h)}" width="${num(pw)}" height="${num(ph)}" preserveAspectRatio="none"/>`;
+}
+/* 縮小照片，順便把灰灰黃黃的紙調白 */
+function shrinkPhoto(img) {
+  let side = 280, q = .75;
+  for (;;) {
+    const k = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+    const px = g.getImageData(0, 0, w, h), a = px.data, hist = new Array(256).fill(0);
+    for (let i = 0; i < a.length; i += 4) hist[(a[i] * 3 + a[i + 1] * 6 + a[i + 2]) / 10 | 0]++;
+    let white = 255, seen = 0;
+    while (white > 120 && (seen += hist[white]) < w * h * .25) white--;
+    const gain = Math.min(1.7, 255 / white);
+    for (let i = 0; i < a.length; i += 4) for (let j = 0; j < 3; j++) a[i + j] = a[i + j] * gain;
+    g.putImageData(px, 0, 0);
+    const src = cv.toDataURL('image/jpeg', q);
+    if (src.length <= PHOTO_CHARS || side <= 120) return { src, w, h, z: 1, x: 0, y: 0 };
+    side -= 40; q = Math.max(.55, q - .05);
+  }
+}
+
+function designProps(d) {
+  const T = SHAPES[d.k], base = okColor(d.base, '#FFFFFF'), ink = photoSvg(d) + inkSvg(d);
+  const part = (path, i) => path ? `<path d="${path}" fill="${base}"/><g clip-path="url(#@@${d.id}c${i})">${ink}</g><path d="${path}" fill="none" stroke="#4D2A52" stroke-opacity=".25" stroke-width="1"/>` : '';
+  const defs = T.parts.map((path, i) => path ? `<clipPath id="@@${d.id}c${i}"><path d="${path}"/></clipPath>` : '').join('');
+  const skirt = part(T.parts[0], 0), body = part(T.parts[1], 1);
+  const sleeves = body ? puffs(base) : '';
+  if (T.slot === 'dress') return { defs, skirt, svg: body, sleeves };
+  return T.slot === 'top' ? { defs, svg: body, sleeves } : { defs, svg: skirt };
+}
+/* 換人、讀雲端時都要重新登記，才不會看到別人的作品 */
+function regDesigns(list) {
+  Object.keys(ITEMS).filter(id => ITEMS[id].mine).forEach(id => {
+    const a = ORDER[ITEMS[id].slot]; a.splice(a.indexOf(id), 1); delete ITEMS[id];
+  });
+  (list || []).forEach(d => {
+    if (!d || !SHAPES[d.k] || !/^my_\w+$/.test(d.id) || !Array.isArray(d.ops)) return;
+    add(SHAPES[d.k].slot, d.id, '我設計的' + SHAPES[d.k].name, 0, Object.assign({ mine: true }, designProps(d)));
+  });
+}
+
+/* ---------- 工作室畫面 ---------- */
+let cur = null, paint = PAINTS[0], tool = 'b1', dirtyArt = false, line = null, delAsk = null;
+const byId = id => document.getElementById(id);
+const wearing = d => Object.assign({}, S.equipped, SHAPES[d.k].slot === 'dress' ? { dress: d.id } : { [SHAPES[d.k].slot]: d.id, dress: 'dress_none' });
+/* 預覽用：暫時把某件作品登記成衣服，畫出娃娃 */
+function dollWith(d, vb) {
+  const keep = ITEMS[d.id];
+  ITEMS[d.id] = Object.assign({ id: d.id }, designProps(d));
+  const svg = avatar(wearing(d), vb);
+  if (keep) ITEMS[d.id] = keep; else delete ITEMS[d.id];
+  return svg;
+}
+function openStudio() { hush(); cur = null; delAsk = null; renderStudio(); show('v-studio'); }
+function renderStudio() {
+  byId('stPick').hidden = !!cur;
+  byId('stEdit').hidden = !cur;
+  byId('stBack').textContent = cur ? '← 收起來' : '← 回家';
+  if (cur) { renderPad(); renderTools(); return; }
+  byId('stNew').innerHTML = Object.entries(SHAPES).map(([k, T]) =>
+    `<button type="button" class="item" data-new="${k}"><div class="th">${dollWith({ id: 'my_demo' + k, k, base: '#FFFFFF', ops: [] }, THUMB_VB[T.slot])}</div><div class="nm">畫${T.name}</div></button>`).join('');
+  byId('stMineTitle').hidden = !S.designs.length;
+  byId('stMine').innerHTML = S.designs.slice().reverse().filter(d => SHAPES[d.k]).map(d =>
+    `<div class="item work"><div class="th">${dollWith(d)}</div><div class="wbtns"><button type="button" class="small-btn" data-wearit="${d.id}">穿上</button><button type="button" class="small-btn" data-edit="${d.id}">再畫</button><button type="button" class="small-btn" data-del="${d.id}">${delAsk === d.id ? '確定刪掉？' : '刪掉'}</button></div></div>`).join('');
+}
+function renderPad() {
+  const T = SHAPES[cur.k], base = okColor(cur.base, '#FFFFFF');
+  const [x, y, w, h] = T.vb.split(' ').map(Number);
+  const shapes = T.parts.filter(Boolean);
+  const svg = byId('drawPad');
+  svg.setAttribute('viewBox', T.vb);
+  svg.innerHTML = `<defs><clipPath id="padClip">${shapes.map(p => `<path d="${p}"/>`).join('')}</clipPath></defs>${T.parts[1] ? puffs(base) : ''}<g clip-path="url(#padClip)"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${base}"/><g id="photo">${photoSvg(cur)}</g><g id="ink">${inkSvg(cur)}</g></g>${shapes.map(p => `<path d="${p}" fill="none" stroke="#4D2A52" stroke-opacity=".5" stroke-width="${num(w / 160)}" stroke-dasharray="${num(w / 40)}"/>`).join('')}`;
+  byId('stPhotoTools').hidden = !cur.img;
+  byId('stPhotoBtn').textContent = cur.img ? '📷 換一張照片' : '📷 放上我在紙上畫的圖';
+  renderDoll();
+}
+const renderDoll = () => { byId('stDoll').innerHTML = dollWith(cur); };
+function renderTools() {
+  byId('stColors').innerHTML = PAINTS.map(c => `<button type="button" aria-label="顏色" class="${c === paint ? 'on' : ''}" style="background:${c}" data-c="${c}"></button>`).join('');
+  const b = (k, label) => `<button type="button" class="${tool === k ? 'on' : ''}" data-t="${k}">${label}</button>`;
+  byId('stTools').innerHTML = BRUSHES.map((br, i) => b('b' + i, `<i style="width:${6 + i * 8}px;height:${6 + i * 8}px"></i><span>${br[0]}筆</span>`)).join('')
+    + b('erase', '🧽<span>橡皮擦</span>') + b('fill', '🪣<span>整件塗色</span>')
+    + STICKERS.map(s => b(s[0], `${s[1]}<span>貼紙</span>`)).join('') + b('undo', '↩<span>上一步</span>');
+}
+function newDesign(k) {
+  if (S.designs.length >= MAX_DESIGNS || JSON.stringify(S.designs).length > ROOM) { toast('作品櫃滿了，先刪掉一件'); return; }
+  cur = { id: 'my_' + Date.now().toString(36), k, base: '#FFFFFF', ops: [] };
+  dirtyArt = false; paint = PAINTS[1]; tool = 'b1';
+  renderStudio(); window.scrollTo(0, 0);
+}
+/* 有畫過才存；回傳存好的作品 */
+function keepDesign() {
+  const d = cur; cur = null;
+  if (!d || !dirtyArt) return null;
+  d.u = Date.now();
+  const i = S.designs.findIndex(x => x.id === d.id);
+  /* 新作品全部按上一步退掉了，就不要存一件空白的 */
+  if (i < 0 && !d.ops.length && !d.img) return null;
+  if (i < 0) S.designs.push(d); else S.designs[i] = d;
+  regDesigns(S.designs);
+  if (!S.owned.includes(d.id)) S.owned.push(d.id);
+  save();
+  return d;
+}
+const pointCount = () => cur.ops.reduce((a, o) => a + (o.p ? o.p.length / 2 : 1), 0);
+function padPoint(e) {
+  const svg = byId('drawPad'), p = svg.createSVGPoint();
+  p.x = e.clientX; p.y = e.clientY;
+  const q = p.matrixTransform(svg.getScreenCTM().inverse());
+  return [num(q.x), num(q.y)];
+}
+function padDown(e) {
+  if (!cur || line) return;
+  e.preventDefault();
+  if (pointCount() >= MAX_POINTS) { toast('這件畫滿了！按完成收起來吧'); return; }
+  const [x, y] = padPoint(e), ink = byId('ink');
+  dirtyArt = true;
+  if (STICKERS.some(s => s[0] === tool)) {
+    const o = { s: tool, c: paint, x, y };
+    cur.ops.push(o); ink.insertAdjacentHTML('beforeend', opSvg(cur, o)); sfx.tick(); renderDoll(); return;
+  }
+  const w = +SHAPES[cur.k].vb.split(' ')[2], erase = tool === 'erase';
+  line = { c: erase ? '' : paint, w: num(w * (erase ? .12 : BRUSHES[+tool.slice(1)][1])), p: [x, y] };
+  cur.ops.push(line);
+  ink.insertAdjacentHTML('beforeend', opSvg(cur, line));
+  try { byId('drawPad').setPointerCapture(e.pointerId); } catch (err) {}
+}
+function padMove(e) {
+  if (!line) return;
+  e.preventDefault();
+  const [x, y] = padPoint(e), p = line.p;
+  /* 太近的點不記，存檔才不會太大 */
+  if (Math.hypot(x - p[p.length - 2], y - p[p.length - 1]) < 2 || pointCount() >= MAX_POINTS) return;
+  p.push(x, y);
+  byId('ink').lastElementChild.setAttribute('d', strokeD(p));
+}
+function padUp() { if (line) { line = null; if (cur) renderDoll(); } }
+
+byId('drawPad').addEventListener('pointerdown', padDown);
+byId('drawPad').addEventListener('pointermove', padMove);
+byId('drawPad').addEventListener('pointerup', padUp);
+byId('drawPad').addEventListener('pointercancel', padUp);
+byId('studioBtn').addEventListener('click', openStudio);
+byId('stBack').addEventListener('click', () => {
+  line = null;
+  if (!cur) { renderHome(); return; }
+  if (keepDesign()) toast('收進作品櫃了');
+  renderStudio();
+});
+byId('stDone').addEventListener('click', () => {
+  if (!dirtyArt || (!cur.ops.length && !cur.img)) { toast('先畫一點東西吧！'); return; }
+  const d = keepDesign();
+  equipItem(ITEMS[d.id]); save(); sfx.buy(); renderHome(); sparkle(byId('homeAv')); toast('你是大設計師！穿上了！');
+});
+byId('stPhotoBtn').addEventListener('click', () => byId('stFile').click());
+byId('stFile').addEventListener('change', e => {
+  const file = e.target.files[0], d = cur;
+  e.target.value = '';
+  if (!file || !d) return;
+  const url = URL.createObjectURL(file), img = new Image();
+  const fail = () => toast('這張照片打不開，換一張試試');
+  img.onload = () => {
+    URL.revokeObjectURL(url);
+    if (cur !== d) return;
+    try { d.img = shrinkPhoto(img); } catch (err) { fail(); return; }
+    /* 照片要看得到：先把之前畫的收掉，之後可以再畫在照片上面 */
+    d.ops = []; dirtyArt = true; renderPad(); sfx.buy(); toast('放上去了！可以放大、移動');
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); fail(); };
+  img.src = url;
+});
+byId('stPhotoTools').addEventListener('click', e => {
+  const b = e.target.closest('[data-p]'); if (!b || !cur || !cur.img) return;
+  const m = cur.img, p = b.dataset.p, clamp = (v, a, z) => Math.min(z, Math.max(a, +v.toFixed(2)));
+  if (p === 'off') delete cur.img;
+  else if (p === 'in') m.z = clamp(m.z * 1.2, .4, 4);
+  else if (p === 'out') m.z = clamp(m.z / 1.2, .4, 4);
+  else if (p === 'l') m.x = clamp(m.x - .08, -1.5, 1.5);
+  else if (p === 'r') m.x = clamp(m.x + .08, -1.5, 1.5);
+  else if (p === 'u') m.y = clamp(m.y - .08, -1.5, 1.5);
+  else if (p === 'd') m.y = clamp(m.y + .08, -1.5, 1.5);
+  dirtyArt = true; sfx.tick(); renderPad();
+});
+byId('stColors').addEventListener('click', e => {
+  const b = e.target.closest('[data-c]'); if (!b) return;
+  paint = b.dataset.c; if (tool === 'erase') tool = 'b1';
+  sfx.tick(); renderTools();
+});
+byId('stTools').addEventListener('click', e => {
+  const b = e.target.closest('[data-t]'); if (!b || !cur) return;
+  const t = b.dataset.t;
+  sfx.tick();
+  if (t === 'undo') {
+    const o = cur.ops.pop();
+    if (o && o.fill) cur.base = o.prev;
+    if (o) { dirtyArt = true; renderPad(); } else toast('沒有上一步了');
+    return;
+  }
+  if (t === 'fill') {
+    /* 換底色也記成一步，才能按上一步 */
+    cur.ops.push({ fill: 1, prev: cur.base, p: [-99, -99], c: paint, w: 0 });
+    cur.base = paint; dirtyArt = true; renderPad(); return;
+  }
+  tool = t; renderTools();
+});
+byId('stPick').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const { new: k, edit, wearit, del } = b.dataset;
+  if (k) { delAsk = null; newDesign(k); return; }
+  if (edit) { cur = JSON.parse(JSON.stringify(S.designs.find(d => d.id === edit))); dirtyArt = false; delAsk = null; renderStudio(); window.scrollTo(0, 0); return; }
+  if (wearit) { equipItem(ITEMS[wearit]); save(); sfx.tick(); renderHome(); toast('穿好了！好漂亮！'); return; }
+  if (del) {
+    if (delAsk !== del) { delAsk = del; renderStudio(); return; }
+    delAsk = null;
+    S.designs = S.designs.filter(d => d.id !== del);
+    S.dead.push(del);
+    adopt(S); save(); renderStudio();
+  }
+});
+
 /* ===== 遊戲流程：首頁 → 答題一回 → 開寶箱 → 衣櫃 ===== */
-const VERSION = '1.1';
+const VERSION = '1.2';
 const ROUND_N = 8;
 const START = { hair: 'hair_long_brown', hat: 'hat_none', top: 'top_white', bottom: 'bot_tulle', shoes: 'sh_white', acc: 'acc_none', pet: 'pet_none', dress: 'dress_none' };
 const NONE = { hat: 'hat_none', acc: 'acc_none', pet: 'pet_none', dress: 'dress_none' };
-const defaults = () => ({ coins: 0, owned: [], equipped: Object.assign({}, START), face: {}, sound: true, voice: true, wrong: [], gifts: [], rounds: 0, stars: {} });
+const defaults = () => ({ coins: 0, owned: [], equipped: Object.assign({}, START), face: {}, sound: true, voice: true, wrong: [], gifts: [], rounds: 0, stars: {}, designs: [], dead: [] });
 
 /* 進度補齊欄位、清掉不存在的衣服 */
 function fixS(o) {
   const s = Object.assign(defaults(), o || {});
   s.equipped = Object.assign({}, START, s.equipped);
+  regDesigns(s.designs);
   Object.keys(START).forEach(k => { if (!ITEMS[s.equipped[k]]) s.equipped[k] = START[k]; });
   s.owned = s.owned.filter(id => ITEMS[id]);
   Object.keys(ITEMS).forEach(id => { if (ITEMS[id].price === 0 && !s.owned.includes(id)) s.owned.push(id); });
@@ -1133,6 +1442,11 @@ function mergeS(a, b) {
   const seen = new Set((r.wrong || []).map(w => w.key));
   r.wrong = (r.wrong || []).concat((oth.wrong || []).filter(w => !seen.has(w.key))).slice(-40);
   r.rounds = Math.max(r.rounds || 0, oth.rounds || 0);
+  /* 作品兩邊都留（同一件取較新的），刪掉過的不要又跑回來 */
+  const dead = new Set([...(a.dead || []), ...(b.dead || [])]), works = new Map();
+  [...(a.designs || []), ...(b.designs || [])].forEach(d => { const o = works.get(d.id); if (!o || (d.u || 0) > (o.u || 0)) works.set(d.id, d); });
+  r.designs = [...works.values()].filter(d => !dead.has(d.id));
+  r.dead = [...dead];
   return r;
 }
 function cloudQueue() {
