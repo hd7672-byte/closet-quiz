@@ -121,6 +121,16 @@ h1 { margin: 0; text-align: center; font-size: 2rem; color: var(--pink-d); lette
 .avpick button.on { border-color: var(--pink); background: #FFE3EF; }
 #stPick, #stEdit { display: flex; flex-direction: column; gap: 10px; }
 .grid.two-col { grid-template-columns: 1fr 1fr; }
+#cashBody { display: flex; flex-direction: column; gap: 12px; }
+.cashAmt { background: #fff; border: 3px solid var(--line); border-radius: 20px; padding: 16px 8px; font: 900 1.4rem inherit; font-family: inherit; font-size: 1.4rem; color: var(--ink); box-shadow: 0 5px 0 var(--line); display: flex; flex-direction: column; gap: 2px; align-items: center; }
+.cashAmt small { font-size: .85rem; color: var(--ink2); font-weight: 700; }
+.cashAmt:disabled { opacity: .4; box-shadow: none; }
+.cashBig { font-size: 1.8rem; font-weight: 900; color: var(--ink); background: #FFF3C4; border-radius: 18px; padding: 14px 18px; }
+.crow { display: flex; justify-content: space-between; align-items: baseline; background: #fff; border-radius: 14px; padding: 8px 14px; font-weight: 700; }
+.crow small { color: var(--ink2); }
+.rates { display: flex; gap: 8px; justify-content: center; }
+.rateBtn { background: #fff; border: 3px solid var(--line); border-radius: 999px; padding: 8px 16px; font-weight: 900; font-family: inherit; font-size: 1rem; color: var(--ink); }
+.rateBtn.on { border-color: var(--gold-d); background: #FFF3C4; }
 .work .wbtns { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
 .work .small-btn { padding: 6px 9px; font-size: .85rem; }
 .studio-top { display: grid; grid-template-columns: 1fr 92px; gap: 8px; height: clamp(240px, 44vh, 420px); }
@@ -161,6 +171,7 @@ h1 { margin: 0; text-align: center; font-size: 2rem; color: var(--pink-d); lette
     <button class="btn mint" id="wrongBtn" type="button" hidden></button>
     <button class="btn lav" id="shopBtn" type="button">👗 打開衣櫃</button>
     <button class="btn gold" id="studioBtn" type="button">🎨 我是設計師</button>
+    <button class="btn mint" id="cashBtn" type="button">💰 跟媽媽換零用錢</button>
     <p class="note" id="storeWarn" hidden>⚠ 這個畫面無法存檔，關掉後金幣和衣服會不見。</p>
     <div class="foot"><span id="progress"></span><span>・</span><span id="ver"></span></div>
   </section>
@@ -212,6 +223,11 @@ h1 { margin: 0; text-align: center; font-size: 2rem; color: var(--pink-d); lette
       <div id="stTools"></div>
       <button class="btn mint" id="stDone" type="button">✨ 畫好了，穿上！</button>
     </div>
+  </section>
+
+  <section class="view" id="v-cash">
+    <div class="bar"><button class="small-btn" id="cashBackBar" type="button">← 回家</button><div class="coins"><span class="coinIcon"></span><b class="coinNum">0</b></div></div>
+    <div id="cashBody"></div>
   </section>
 
   <section class="view" id="v-shop">
@@ -1088,11 +1104,11 @@ byId('stPick').addEventListener('click', e => {
 });
 
 /* ===== 遊戲流程：首頁 → 答題一回 → 開寶箱 → 衣櫃 ===== */
-const VERSION = '1.2';
+const VERSION = '1.3';
 const ROUND_N = 8;
 const START = { hair: 'hair_long_brown', hat: 'hat_none', top: 'top_white', bottom: 'bot_tulle', shoes: 'sh_white', acc: 'acc_none', pet: 'pet_none', dress: 'dress_none' };
 const NONE = { hat: 'hat_none', acc: 'acc_none', pet: 'pet_none', dress: 'dress_none' };
-const defaults = () => ({ coins: 0, owned: [], equipped: Object.assign({}, START), face: {}, sound: true, voice: true, wrong: [], gifts: [], rounds: 0, stars: {}, designs: [], dead: [] });
+const defaults = () => ({ coins: 0, owned: [], equipped: Object.assign({}, START), face: {}, sound: true, voice: true, wrong: [], gifts: [], rounds: 0, stars: {}, designs: [], dead: [], cash: [], momPin: 0, rate: 10 });
 
 /* 進度補齊欄位、清掉不存在的衣服 */
 function fixS(o) {
@@ -1401,6 +1417,97 @@ on('#grid', e => {
 });
 on('#buybar', e => { if (e.target.closest('#buyBtn')) buy(); });
 
+/* ===== 跟媽媽換零用錢：妹妹選金額，媽媽輸入「媽媽密碼」確認後才扣金幣 ===== */
+const CASH_AMOUNTS = [10, 20, 50, 100];
+const RATES = [5, 10, 20];
+const momHash = p => { let h = 7; const s = 'mom:' + p; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 1000003; return h; };
+const rateOf = () => S.rate || 10;
+let cashMode = 'home', cashAmt = 0, newRate = 10;
+
+function cashDate(t) { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; }
+function renderCash() {
+  setCoins();
+  const box = $('#cashBody'), rate = rateOf(), rows = (S.cash || []).slice(-8).reverse();
+  const log = rows.length
+    ? `<p class="note">換過的紀錄</p>` + rows.map(r => `<div class="crow"><span>${cashDate(r.t)}</span><b>NT$ ${r.n}</b><small>${r.c} 金幣</small></div>`).join('')
+    : '';
+  if (cashMode === 'home') {
+    box.innerHTML = `<div class="rcard"><div class="rtitle">💰 跟媽媽換零用錢</div>
+      <div class="note">你有 <b>${S.coins}</b> 個金幣<br>${rate} 個金幣 = NT$ 1</div></div>
+      <div class="grid two-col">${CASH_AMOUNTS.map(n => `<button type="button" class="cashAmt" data-n="${n}" ${S.coins < n * rate ? 'disabled' : ''}>NT$ ${n}<small>${n * rate} 金幣</small></button>`).join('')}</div>
+      <p class="note">金幣不夠的話，再玩幾回就有了！</p>${log}
+      <button class="small-btn" id="cashSet" type="button">🔧 媽媽設定</button>`;
+  } else if (cashMode === 'ask') {
+    const cost = cashAmt * rate;
+    box.innerHTML = `<div class="rcard"><div class="rtitle">換 NT$ ${cashAmt}？</div>
+      <div class="note">要花 ${cost} 個金幣<br>請媽媽來確認 👩</div>
+      ${momField(`<button class="btn mint" id="cashOk" type="button">媽媽確認，給她錢</button>`)}</div>
+      <button class="btn ghost" id="cashNo" type="button">先不要</button>`;
+  } else if (cashMode === 'done') {
+    box.innerHTML = `<div class="rcard"><div class="rtitle">🎉 換好了！</div>
+      <div class="cashBig">媽媽請給 NT$ ${cashAmt}</div>
+      <div class="note">剩下 ${S.coins} 個金幣</div></div>
+      <button class="btn" id="cashBack" type="button">好的</button>`;
+    sparkle(box);
+  } else if (cashMode === 'set') {
+    box.innerHTML = `<div class="rcard"><div class="rtitle">🔧 媽媽設定</div>
+      <div class="note">幾個金幣可以換 NT$ 1？<br>目前：${rate} 個</div>
+      <div class="rates">${RATES.map(r => `<button type="button" class="rateBtn ${r === newRate ? 'on' : ''}" data-r="${r}">${r} 個</button>`).join('')}</div>
+      <div class="note">要改媽媽密碼，在下面輸入新的 4 個數字（不改就留空）</div>
+      <label class="fld">新密碼<input id="momNew" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label>
+      <label class="fld">媽媽密碼（確認用）<input id="momPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label>
+      <button class="btn mint" id="cashSave" type="button">存好</button></div>
+      <button class="btn ghost" id="cashNo" type="button">回去</button>`;
+  }
+}
+function momField(btn) {
+  if (!S.momPin) return `<div class="note">第一次要先請媽媽設一個「媽媽密碼」（4 個數字，不要讓她看到喔）</div>
+    <label class="fld">設定媽媽密碼<input id="momPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label>
+    <label class="fld">再輸入一次<input id="momPin2" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label>${btn}`;
+  return `<label class="fld">媽媽密碼<input id="momPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label>${btn}`;
+}
+const momVal = id => { const e = $('#' + id); return e ? e.value.trim() : ''; };
+function momCheck() {
+  const p = momVal('momPin');
+  if (!/^\d{4}$/.test(p)) { toast('請輸入 4 個數字'); return false; }
+  if (!S.momPin) {
+    if (p !== momVal('momPin2')) { toast('兩次不一樣，再輸入一次'); return false; }
+    S.momPin = momHash(p); return true;
+  }
+  if (momHash(p) !== S.momPin) { toast('密碼不對'); return false; }
+  return true;
+}
+function openCash() { cashMode = 'home'; renderCash(); show('v-cash'); }
+
+$('#cashBtn').addEventListener('click', openCash);
+$('#cashBackBar').addEventListener('click', () => renderHome());
+$('#cashBody').addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.classList.contains('cashAmt')) { cashAmt = +t.dataset.n; cashMode = 'ask'; renderCash(); return; }
+  if (t.id === 'cashNo' || t.id === 'cashBack') { cashMode = 'home'; renderCash(); return; }
+  if (t.id === 'cashSet') {
+    if (!S.momPin) { toast('先換一次錢就會設定媽媽密碼'); return; }
+    cashMode = 'set'; cashAmt = 0; newRate = rateOf(); renderCash(); return;
+  }
+  if (t.id === 'cashOk') {
+    const cost = cashAmt * rateOf();
+    if (S.coins < cost) { toast('金幣不夠了'); cashMode = 'home'; renderCash(); return; }
+    const hadPin = !!S.momPin, old = S.momPin;
+    if (!momCheck()) { if (!hadPin) S.momPin = old; return; }
+    S.coins -= cost;
+    S.cash = (S.cash || []).concat({ id: 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1000), t: Date.now(), n: cashAmt, c: cost });
+    save(); sfx.buy(); cashMode = 'done'; renderCash(); return;
+  }
+  if (t.classList.contains('rateBtn')) { newRate = +t.dataset.r; $$('.rateBtn').forEach(b => b.classList.toggle('on', b === t)); return; }
+  if (t.id === 'cashSave') {
+    if (!momCheck()) return;
+    const p = momVal('momNew');
+    S.rate = newRate;
+    if (p) { if (!/^\d{4}$/.test(p)) { toast('密碼要 4 個數字'); return; } S.momPin = momHash(p); }
+    save(); toast('存好了'); cashMode = 'home'; renderCash();
+  }
+});
+
 
 /* ===== 玩家登入與雲端存檔（做法同哥哥那款，但試算表是分開的） =====
    雲端用「版本號 rev」比對，不用時間：新裝置的空白進度永遠不會蓋掉雲端的真進度。
@@ -1447,6 +1554,11 @@ function mergeS(a, b) {
   [...(a.designs || []), ...(b.designs || [])].forEach(d => { const o = works.get(d.id); if (!o || (d.u || 0) > (o.u || 0)) works.set(d.id, d); });
   r.designs = [...works.values()].filter(d => !dead.has(d.id));
   r.dead = [...dead];
+  /* 換錢紀錄兩邊都留；媽媽密碼沒有的話用另一份的 */
+  const cs = new Map();
+  [...(a.cash || []), ...(b.cash || [])].forEach(c => cs.set(c.id, c));
+  r.cash = [...cs.values()].sort((x, y) => x.t - y.t).slice(-60);
+  r.momPin = r.momPin || oth.momPin || 0;
   return r;
 }
 function cloudQueue() {
